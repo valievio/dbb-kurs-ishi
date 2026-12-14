@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBB · Kurs ishi tekshiruvi</title>
+<meta name="description" content="Digital Business Basics: kurs ishini asosiy talablar bo‘yicha tekshirish">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230E7C66'/><path d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="hin">
+    <div class="brand"><span class="logo">✓</span><span><b>DBB</b> <span data-i18n="brand">Kurs ishi tekshiruvi</span></span></div>
+    <div class="seg" role="group" aria-label="Til / Язык">
+      <button type="button" data-lang="uz">O‘zbekcha</button>
+      <button type="button" data-lang="ru">Русский</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <h1 data-i18n="h1">Kurs ishingizni topshirishdan oldin tekshiring</h1>
+  <p class="lead" data-i18n="lead">Taqdimotni yuklang — sayt asosiy talablarni tekshiradi va nimani tuzatish kerakligini yozib beradi.</p>
+
+  <div class="facts">
+    <div><b data-i18n="f1b">21-dekabr</b><span data-i18n="f1">onlayn topshirish</span></div>
+    <div><b data-i18n="f2b">≤ 20 karta</b><span data-i18n="f2">ID — har bir kartada</span></div>
+    <div><b data-i18n="f3b">22–25-dekabr</b><span data-i18n="f3">himoya, 30–40 daqiqa</span></div>
+  </div>
+
+  <section class="upl">
+    <label class="drop" id="dropP">
+      <input type="file" id="fileP" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
+      <span class="num">1</span>
+      <span class="dtext">
+        <b data-i18n="p_t">Taqdimot (.pptx)</b>
+        <span data-i18n="p_h">Gamma → Share → Export → PowerPoint. Animatsiya va o‘tishlar qo‘shilgan yakuniy faylni yuklang.</span>
+        <em class="fname" id="nameP"></em>
+      </span>
+      <span class="btn ghost small" data-i18n="choose">Faylni tanlang</span>
+    </label>
+
+    <label class="drop" id="dropD">
+      <input type="file" id="fileD" accept=".drawio,.xml,.png,.svg" hidden>
+      <span class="num opt">2</span>
+      <span class="dtext">
+        <b data-i18n="d_t">Draw.io sxemasi (ixtiyoriy)</b>
+        <span data-i18n="d_h">.drawio fayl (File → Save as) yoki PNG (File → Export as → PNG, “Include a copy of my diagram” belgilangan).</span>
+        <em class="fname" id="nameD"></em>
+      </span>
+      <span class="btn ghost small" data-i18n="choose">Faylni tanlang</span>
+    </label>
+
+    <button class="btn big" id="run" type="button" disabled data-i18n="run">Tekshirish</button>
+    <p class="privacy" data-i18n="privacy">🔒 Fayllar hech qayerga yuborilmaydi: tekshiruv shu brauzerning o‘zida bajariladi.</p>
+  </section>
+
+  <section id="out" hidden>
+    <div id="summary"></div>
+    <div id="sections"></div>
+    <h2 data-i18n="manual_h">Qo‘lda tekshiring</h2>
+    <p class="lead small" data-i18n="manual_lead">Bularni sayt fayldan ko‘ra olmaydi. O‘zingiz tekshirib, belgilang.</p>
+    <div id="manual"></div>
+    <details class="box" id="slidesBox">
+      <summary data-i18n="slides_h">Kartalar bo‘yicha jadval</summary>
+      <div id="slides"></div>
+    </details>
+    <details class="box" id="linksBox">
+      <summary data-i18n="links_h">Taqdimotda topilgan havolalar</summary>
+      <div id="links"></div>
+    </details>
+    <div class="row noprint">
+      <button class="btn ghost" type="button" id="print" data-i18n="print">Natijani chop etish / PDF</button>
+      <button class="btn ghost" type="button" id="again" data-i18n="again">Boshqa faylni tekshirish</button>
+    </div>
+  </section>
+
+  <p class="disc" data-i18n="disc">Bu avtomatik yordamchi, rasmiy baho emas. U kalit so‘zlar va fayl tuzilishi bo‘yicha tekshiradi, shuning uchun ba’zan xato qilishi mumkin. Yakuniy baho o‘qituvchi tomonidan himoyada qo‘yiladi.</p>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<script src="vendor/jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
