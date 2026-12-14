@@ -1,5 +1,4 @@
-/* DBB coursework checker — everything runs in the browser; files are never uploaded.
-   Checks a Gamma→PowerPoint .pptx (and optionally a Draw.io file) against the TEA3DBB2A coursework brief. */
+/* DBB coursework requirements + self-check. Everything runs in the browser; files are never uploaded. */
 'use strict';
 
 const NS = {
@@ -13,68 +12,19 @@ let LANG = localStorage.getItem('dbb-lang') || 'uz';
 const tr = v => (v && typeof v === 'object' && 'uz' in v) ? v[LANG] : (v == null ? '' : v);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let FILES = { p: null, d: null };
-let RESULT = null;
+let RES = null;
 
-// ---------------------------------------------------------------- UI strings
 const UI = {
-  uz: {
-    brand: 'Kurs ishi tekshiruvi',
-    h1: 'Kurs ishingizni topshirishdan oldin tekshiring',
-    lead: 'Taqdimotni yuklang — sayt asosiy talablarni tekshiradi va nimani tuzatish kerakligini yozib beradi.',
-    f1b: '21-dekabr', f1: 'onlayn topshirish', f2b: '≤ 20 karta', f2: 'ID — har bir kartada', f3b: '22–25-dekabr', f3: 'himoya, 30–40 daqiqa',
-    p_t: 'Taqdimot (.pptx)', p_h: 'Gamma → Share → Export → PowerPoint. Animatsiya va o‘tishlar qo‘shilgan yakuniy faylni yuklang.',
-    d_t: 'Draw.io sxemasi (ixtiyoriy)', d_h: '.drawio fayl (File → Save as) yoki PNG (File → Export as → PNG, “Include a copy of my diagram” belgilangan).',
-    choose: 'Faylni tanlang', run: 'Tekshirish', running: 'Tekshirilmoqda…',
-    privacy: '🔒 Fayllar hech qayerga yuborilmaydi: tekshiruv shu brauzerning o‘zida bajariladi.',
-    manual_h: 'Qo‘lda tekshiring', manual_lead: 'Bularni sayt fayldan ko‘ra olmaydi. O‘zingiz tekshirib, belgilang.',
-    slides_h: 'Kartalar bo‘yicha jadval', links_h: 'Taqdimotda topilgan havolalar',
-    print: 'Natijani chop etish / PDF', again: 'Boshqa faylni tekshirish',
-    disc: 'Bu avtomatik yordamchi, rasmiy baho emas. U kalit so‘zlar va fayl tuzilishi bo‘yicha tekshiradi, shuning uchun ba’zan xato qilishi mumkin. Yakuniy baho o‘qituvchi tomonidan himoyada qo‘yiladi.',
-    notpptx: 'Bu fayl .pptx emas. Gamma’da Share → Export → Export to PowerPoint ni bosing.',
-    badfile: 'Faylni o‘qib bo‘lmadi. U .pptx ekanini va buzilmaganini tekshiring.',
-    res_h: 'Natija', fix: 'Nima qilish kerak:',
-    v_bad: 'Avval qizil bandlarni tuzating — ular baholashda eng ko‘p ball olib ketadi.',
-    v_warn: 'Asosiy talablar bor. Sariq bandlarni ko‘rib chiqing — ular bahoni oshiradi.',
-    v_ok: 'Zo‘r! Avtomatik tekshiruvda muammo topilmadi. Endi pastdagi “Qo‘lda tekshiring” ro‘yxatini belgilang.',
-    meta: (n, f) => `${f} · ${n} ta karta`,
-    th: ['№', 'Sarlavha', 'So‘z', 'ID', 'O‘tish', 'Anim.', 'Rasm'],
-    nolinks: 'Bosiladigan havola topilmadi.', hidden: 'yashirin',
-    cnt: { ok: 'joyida', warn: 'tavsiya', bad: 'tuzatish kerak' },
-  },
-  ru: {
-    brand: 'Проверка курсовой',
-    h1: 'Проверьте курсовую перед сдачей',
-    lead: 'Загрузите презентацию — сайт проверит основные требования и напишет, что нужно исправить.',
-    f1b: '21 декабря', f1: 'онлайн-сдача', f2b: '≤ 20 карточек', f2: 'ID — на каждой карточке', f3b: '22–25 декабря', f3: 'защита, 30–40 минут',
-    p_t: 'Презентация (.pptx)', p_h: 'Gamma → Share → Export → PowerPoint. Загрузите итоговый файл с добавленными анимациями и переходами.',
-    d_t: 'Схема Draw.io (по желанию)', d_h: 'Файл .drawio (File → Save as) или PNG (File → Export as → PNG, с галочкой “Include a copy of my diagram”).',
-    choose: 'Выбрать файл', run: 'Проверить', running: 'Проверяем…',
-    privacy: '🔒 Файлы никуда не отправляются: проверка идёт прямо в этом браузере.',
-    manual_h: 'Проверьте вручную', manual_lead: 'Это сайт не может увидеть в файле. Проверьте сами и отметьте.',
-    slides_h: 'Таблица по карточкам', links_h: 'Ссылки, найденные в презентации',
-    print: 'Распечатать / сохранить PDF', again: 'Проверить другой файл',
-    disc: 'Это автоматический помощник, а не официальная оценка. Он проверяет по ключевым словам и структуре файла, поэтому иногда может ошибаться. Итоговую оценку ставит преподаватель на защите.',
-    notpptx: 'Это не файл .pptx. В Gamma нажмите Share → Export → Export to PowerPoint.',
-    badfile: 'Не удалось прочитать файл. Проверьте, что это .pptx и он не повреждён.',
-    res_h: 'Результат', fix: 'Что сделать:',
-    v_bad: 'Сначала исправьте красные пункты — на них теряется больше всего баллов.',
-    v_warn: 'Основные требования есть. Посмотрите жёлтые пункты — они повысят оценку.',
-    v_ok: 'Отлично! Автоматическая проверка проблем не нашла. Теперь отметьте список «Проверьте вручную» ниже.',
-    meta: (n, f) => `${f} · карточек: ${n}`,
-    th: ['№', 'Заголовок', 'Слов', 'ID', 'Переход', 'Аним.', 'Фото'],
-    nolinks: 'Кликабельных ссылок не найдено.', hidden: 'скрыт',
-    cnt: { ok: 'в порядке', warn: 'совет', bad: 'исправить' },
-  },
+  uz: { title: 'Kurs ishi talablari', pptx: 'Taqdimot (.pptx)', dio: 'Draw.io sxemasi (ixtiyoriy)', none: 'fayl tanlanmagan', run: 'Tekshirish', running: 'Tekshirilmoqda…',
+    note: 'Gamma → Share → Export → PowerPoint. Fayl internetga yuborilmaydi, tekshiruv brauzerda.',
+    foot: 'Avtomatik tekshiruv kalit so‘zlar bo‘yicha ishlaydi va xato qilishi mumkin. Baho himoyada qo‘yiladi.',
+    notpptx: 'Bu .pptx fayl emas.', badfile: 'Faylni o‘qib bo‘lmadi.', cards: n => `${n} ta karta` },
+  ru: { title: 'Требования к курсовой', pptx: 'Презентация (.pptx)', dio: 'Схема Draw.io (по желанию)', none: 'файл не выбран', run: 'Проверить', running: 'Проверяем…',
+    note: 'Gamma → Share → Export → PowerPoint. Файл не отправляется в интернет, проверка идёт в браузере.',
+    foot: 'Автоматическая проверка работает по ключевым словам и может ошибаться. Оценку ставят на защите.',
+    notpptx: 'Это не файл .pptx.', badfile: 'Не удалось прочитать файл.', cards: n => `карточек: ${n}` },
 };
 const u = k => UI[LANG][k];
-
-function applyLang() {
-  document.documentElement.lang = LANG;
-  document.querySelectorAll('[data-i18n]').forEach(el => { const v = UI[LANG][el.dataset.i18n]; if (typeof v === 'string') el.textContent = v; });
-  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
-  document.title = 'DBB · ' + u('brand');
-  if (RESULT) render(RESULT);
-}
 
 // ---------------------------------------------------------------- text helpers
 const norm = s => s.toLowerCase().replace(/[ʻʼ‘’`´ʹ]/g, "'").replace(/ё/g, 'е').replace(/\s+/g, ' ');
@@ -257,246 +207,236 @@ async function parseDrawio(file) {
   };
 }
 
-// ---------------------------------------------------------------- checks
-function item(status, title, detail, fix) { return { status, title, detail, fix }; }
+
+// ---------------------------------------------------------------- requirements (brief + coordinator's revision slides)
+// kind: a = checked from the file, m = tick yourself, i = information
+const GROUPS = [
+  { t: L('Umumiy', 'Общее'), items: [
+    ['g1', 'm', L('Guruh — 4–6 talaba', 'Группа — 4–6 студентов')],
+    ['g2', 'm', L('O‘zingiz tanlagan biznes g‘oyasi va uning qisqa tavsifi', 'Бизнес-идея на ваш выбор и её краткое описание')],
+    ['g3', 'm', L('Portfolio: Gamma taqdimoti, Instagram sahifasi, Figma prototipi', 'Портфолио: презентация Gamma, страница Instagram, прототип Figma')],
+    ['g4', 'i', L('21-dekabr — onlayn topshirish (havola pochtaga keladi)', '21 декабря — онлайн-сдача (ссылка придёт на почту)')],
+    ['g5', 'i', L('22–25-dekabr — himoya: 30–40 daqiqa va savollar', '22–25 декабря — защита: 30–40 минут и вопросы')],
+  ] },
+  { t: L('Taqdimot', 'Презентация'), w: '20%', items: [
+    ['gamma', 'm', L('Mazmun, tuzilma va dizayn Gamma’da yaratilgan', 'Содержание, структура и дизайн созданы в Gamma')],
+    ['ppt', 'm', L('PowerPoint’da faqat animatsiya va o‘tishlar qo‘shilgan', 'В PowerPoint добавлены только анимации и переходы')],
+    ['count', 'a', L('Ko‘pi bilan 20 ta karta', 'Не больше 20 карточек')],
+    ['ids', 'a', L('Har bir kartada barcha a’zolarning ID raqamlari', 'ID всех участников на каждой карточке')],
+    ['trans', 'a', L('Kamida 2 xil o‘tish (transition)', 'Минимум 2 типа переходов')],
+    ['anim', 'a', L('Kamida 2 xil animatsiya', 'Минимум 2 типа анимаций')],
+    ['manual', 'm', L('Gamma’da qo‘lda nimani o‘zgartirganingizni ko‘rsatasiz (oldin / keyin)', 'Показываете, что изменили в Gamma вручную (до / после)')],
+    ['text', 'a', L('Kartalar matnga to‘lib ketmagan, punktlar bilan', 'Карточки не перегружены текстом, по пунктам')],
+    ['font', 'a', L('Matn o‘qiladi: shrift o‘lchami va kontrast yetarli', 'Текст читается: достаточный размер шрифта и контраст')],
+    ['style', 'm', L('Yagona uslub: ranglar, shriftlar, tekislash', 'Единый стиль: цвета, шрифты, выравнивание')],
+    ['visual', 'a', L('Rasm, ikonka, diagramma, grafiklar', 'Картинки, иконки, диаграммы, графики')],
+    ['links', 'a', L('Ishlaydigan havolalar: Instagram, Figma, manbalar', 'Рабочие ссылки: Instagram, Figma, источники')],
+    ['sources', 'a', L('Alohida “Manbalar” kartasi, bitta formatda (APA)', 'Отдельная карточка «Источники» в одном формате (APA)')],
+    ['cite', 'a', L('Fakt va raqamlar yonida manba: (Muallif, Yil)', 'Источник рядом с фактами и цифрами: (Автор, Год)')],
+    ['lang', 'm', L('Imlo va grammatik xatolar yo‘q', 'Нет орфографических и грамматических ошибок')],
+  ] },
+  { t: L('Texnologiyalar va tarmoq', 'Технологии и сеть'), w: '35%', items: [
+    ['trends', 'a', L('IoT, AI, Big Data, SaaS/IaaS — jami 4 ta karta (1–4 ta trend)', 'IoT, AI, Big Data, SaaS/IaaS — всего 4 карточки (1–4 тренда)')],
+    ['trendc', 'a', L('Har bir trend: kelgusi yillarda qanday joriy qilasiz, foydasi, muammolari', 'По каждому тренду: как внедрите в ближайшие годы, польза, проблемы')],
+    ['net', 'a', L('Tarmoq — 3–4 ta karta', 'Сеть — 3–4 карточки')],
+    ['topo', 'a', L('Topologiya va nega aynan u', 'Топология и почему именно она')],
+    ['models', 'a', L('Qurilmalarning aniq modellari (router, switch…) va nega', 'Точные модели устройств (роутер, коммутатор…) и почему')],
+    ['cable', 'a', L('Ulanish turi va kabellar', 'Тип подключения и кабели')],
+    ['isp', 'a', L('Internet provayderi', 'Интернет-провайдер')],
+    ['diagram', 'a', L('Tarmoq sxemasi — Draw.io’da, o‘zingiz chizasiz (AI taqiqlangan)', 'Схема сети — в Draw.io, рисуете сами (AI запрещён)')],
+  ] },
+  { t: L('Instagram va Figma', 'Instagram и Figma'), w: '35%', items: [
+    ['igfollow', 'a', L('Instagram: 150–200 obunachi', 'Instagram: 150–200 подписчиков')],
+    ['igprof', 'm', L('Professional profil: bio, Highlights (saqlangan stories)', 'Профессиональный профиль: bio, Highlights (сохранённые stories)')],
+    ['igposts', 'm', L('Kamida 3 ta post: sifatli rasm, izoh, heshteglar, layk va sharhlar', 'Минимум 3 поста: качественное фото, описание, хештеги, лайки и комментарии')],
+    ['iglink', 'a', L('Ochiq profilga havola taqdimotda', 'Ссылка на открытый профиль в презентации')],
+    ['igslides', 'a', L('4 ta karta: havola + nega Instagram, qanday yig‘dingiz, keyingi reja', '4 карточки: ссылка + почему Instagram, как набрали, план дальше')],
+    ['fpages', 'm', L('Figma: bitta sayt prototipi, kamida 5 sahifa (ro‘yxatdan o‘tish, kirish, bosh sahifa, aloqa, biz haqimizda…)', 'Figma: один прототип сайта, минимум 5 страниц (регистрация, вход, главная, контакты, о нас…)')],
+    ['flink', 'a', L('Ochiq prototip havolasi taqdimotda', 'Открытая ссылка на прототип в презентации')],
+    ['w3c', 'a', L('W3C: qulaylik, hammaboplik, xavfsizlik, maxfiylik — prototipdan misollar bilan', 'W3C: удобство, доступность, безопасность, конфиденциальность — с примерами из прототипа')],
+    ['fslides', 'a', L('4 ta karta: havola + 3 ta W3C', '4 карточки: ссылка + 3 по W3C')],
+  ] },
+  { t: L('Himoya', 'Защита'), w: '10%', items: [
+    ['d1', 'm', L('Har bir a’zo gapiradi', 'Выступает каждый участник')],
+    ['d2', 'm', L('Instagram va prototipni jonli ko‘rsatasiz', 'Показываете Instagram и прототип вживую')],
+    ['d3', 'm', L('Savollarga javob: Gamma’dagi qo‘lda tahrirlar, tarmoq dizayni', 'Ответы на вопросы: ручные правки в Gamma, дизайн сети')],
+    ['d4', 'm', L('Guruh hissasi hujjati: kam hissa qo‘shgan a’zo bu qismdan 0 oladi', 'Документ о вкладе: участник с малым вкладом получает 0 за эту часть')],
+  ] },
+];
+
+// ---------------------------------------------------------------- evaluation: id → { s: ok|warn|bad|info, note }
 const list = a => a.join(', ');
 const nums = a => a.map(s => s.no);
+function evaluate(slides, dio) {
+  const R = {}, put = (id, s, note) => { R[id] = { s, note }; };
+  const vis = slides.filter(s => !s.hidden), N = vis.length;
 
-function check(slides, dio) {
-  const vis = slides.filter(s => !s.hidden);
-  const N = vis.length;
-  const S = { pres: [], tech: [], net: [], proto: [], insta: [] };
+  put('count', N <= 20 ? 'ok' : N <= 25 ? 'warn' : 'bad', N <= 20 ? L(`${N} ta karta`, `Карточек: ${N}`) : L(`${N} ta karta — 20 tagacha qisqartiring`, `Карточек: ${N} — сократите до 20`));
 
-  // ----- 1. Presentation (20%)
-  if (N <= 20) S.pres.push(item('ok', L('Kartalar soni', 'Количество карточек'), L(`${N} ta karta — talab bo‘yicha ko‘pi bilan 20.`, `Карточек: ${N} — по требованию не больше 20.`)));
-  else if (N <= 25) S.pres.push(item('warn', L('Kartalar soni', 'Количество карточек'), L(`${N} ta karta. Topshiriqda (brief) — ko‘pi bilan 20.`, `Карточек: ${N}. В задании (brief) — не больше 20.`), L('20 tagacha qisqartiring: o‘xshash kartalarni birlashtiring, “Rahmat” va mundarijani bitta kartaga jamlang.', 'Сократите до 20: объедините похожие карточки, «Спасибо» и оглавление уместите в одну.')));
-  else S.pres.push(item('bad', L('Kartalar soni', 'Количество карточек'), L(`${N} ta karta — juda ko‘p.`, `Карточек: ${N} — слишком много.`), L('Ko‘pi bilan 20 ta karta bo‘lishi kerak. Har bir bo‘limga nechta karta kerakligini rejalashtiring: texnologiyalar 4, tarmoq 3–4, Instagram 4, Figma + W3C 4.', 'Должно быть не больше 20 карточек. Распределите: технологии 4, сеть 3–4, Instagram 4, Figma + W3C 4.')));
-
-  // IDs: tokens that repeat on many slides are the group's IDs
   const freq = {};
   vis.forEach(s => s.idTokens.forEach(t => { freq[t] = (freq[t] || 0) + 1; }));
   const ids = Object.keys(freq).filter(t => freq[t] >= Math.max(3, Math.ceil(N * 0.4)));
-  vis.forEach(s => { s.hasId = s.idTokens.some(t => ids.includes(t)); });
-  const noId = vis.filter(s => !s.hasId);
-  if (!ids.length) S.pres.push(item('bad', L('ID raqamlari', 'ID-номера'), L('Kartalarda guruh a’zolarining ID raqamlari topilmadi.', 'На карточках не найдены ID-номера участников группы.'), L('Har bir kartaning pastiga bir xil kichik matn qo‘ying, masalan: “3-guruh · ID: 00012345 · 00012346 …”. Gamma’da bitta kartaga yozib, qolganlariga nusxalang.', 'Добавьте внизу каждой карточки одинаковую строку, например: «Группа 3 · ID: 00012345 · 00012346 …». В Gamma напишите на одной карточке и скопируйте на остальные.')));
-  else if (noId.length) S.pres.push(item('bad', L('ID raqamlari', 'ID-номера'), L(`ID ${noId.length} ta kartada yo‘q: ${list(nums(noId))}.`, `Нет ID на карточках: ${list(nums(noId))}.`), L('ID raqamlari har bir kartada, bir xil joyda bo‘lishi shart.', 'ID должны быть на каждой карточке, в одном и том же месте.')));
-  else S.pres.push(item('ok', L('ID raqamlari', 'ID-номера'), L(`Har bir kartada bor (${ids.length} ta ID topildi).`, `Есть на каждой карточке (найдено ID: ${ids.length}).`)));
-  if (ids.length && ids.length < 4) S.pres.push(item('warn', L('Guruh a’zolari', 'Участники группы'), L(`Faqat ${ids.length} ta ID topildi, guruhda esa 4–6 kishi bo‘ladi.`, `Найдено только ${ids.length} ID, а в группе 4–6 человек.`), L('Barcha a’zolarning ID raqamlarini yozing.', 'Укажите ID всех участников.')));
+  const noId = vis.filter(s => !s.idTokens.some(t => ids.includes(t)));
+  if (!ids.length) put('ids', 'bad', L('Topilmadi. Har bir kartaning pastiga ID’larni yozing', 'Не найдены. Впишите ID внизу каждой карточки'));
+  else if (noId.length) put('ids', 'bad', L(`Yo‘q: ${list(nums(noId))}-kartalar`, `Нет на карточках: ${list(nums(noId))}`));
+  else if (ids.length < 4) put('ids', 'warn', L(`Faqat ${ids.length} ta ID — hamma a’zolarniki bormi?`, `Только ${ids.length} ID — указаны все участники?`));
+  else put('ids', 'ok', L(`Hamma kartalarda, ${ids.length} ta ID`, `На всех карточках, ID: ${ids.length}`));
 
-  // transitions / animations
-  const tTypes = [...new Set(vis.map(s => s.transition).filter(t => t && t !== 'cut'))];
-  const aTypes = [...new Set(vis.flatMap(s => s.anims))];
-  const tFix = L('PowerPoint’da: Transitions (Переходы) → slaydni tanlang → masalan, Fade; boshqa slaydlarga — Push. Faqat o‘tish va animatsiya qo‘shing, dizaynni o‘zgartirmang.', 'В PowerPoint: Transitions (Переходы) → выберите слайд → например, Fade; другим слайдам — Push. Добавляйте только переходы и анимации, дизайн не меняйте.');
-  const aFix = L('PowerPoint’da: obyektni belgilang → Animations (Анимация) → masalan, ro‘yxatga Appear, grafikka Wipe. Kamida 2 xil.', 'В PowerPoint: выделите объект → Animations (Анимация) → например, списку Appear, графику Wipe. Минимум 2 разных типа.');
-  S.pres.push(tTypes.length >= 2 ? item('ok', L('O‘tishlar (transitions)', 'Переходы (transitions)'), L(`${tTypes.length} xil — ${list(tTypes.map(cap))}.`, `Типов: ${tTypes.length} — ${list(tTypes.map(cap))}.`))
-    : item('bad', L('O‘tishlar (transitions)', 'Переходы (transitions)'), tTypes.length ? L(`Faqat 1 xil: ${cap(tTypes[0])}. Kamida 2 xil kerak.`, `Только 1 тип: ${cap(tTypes[0])}. Нужно минимум 2.`) : L('O‘tishlar topilmadi. Gamma’dan eksport qilingan faylda ular bo‘lmaydi.', 'Переходы не найдены. В файле, экспортированном из Gamma, их нет.'), tFix));
-  S.pres.push(aTypes.length >= 2 ? item('ok', L('Animatsiyalar', 'Анимации'), L(`${aTypes.length} xil — ${list(aTypes.map(animName))}.`, `Типов: ${aTypes.length} — ${list(aTypes.map(animName))}.`))
-    : item('bad', L('Animatsiyalar', 'Анимации'), aTypes.length ? L(`Faqat 1 xil: ${animName(aTypes[0])}. Kamida 2 xil kerak.`, `Только 1 тип: ${animName(aTypes[0])}. Нужно минимум 2.`) : L('Animatsiyalar topilmadi.', 'Анимации не найдены.'), aFix));
+  const tTypes = [...new Set(vis.map(s => s.transition).filter(t => t && t !== 'cut'))].map(cap);
+  const aTypes = [...new Set(vis.flatMap(s => s.anims))].map(animName);
+  put('trans', tTypes.length >= 2 ? 'ok' : 'bad', tTypes.length >= 2 ? list(tTypes) : tTypes.length ? L(`Faqat ${tTypes[0]}. PowerPoint → Transitions’da yana bitta tur qo‘shing`, `Только ${tTypes[0]}. Добавьте ещё тип: PowerPoint → Transitions`) : L('Yo‘q. PowerPoint → Transitions', 'Нет. PowerPoint → Transitions (Переходы)'));
+  put('anim', aTypes.length >= 2 ? 'ok' : 'bad', aTypes.length >= 2 ? list(aTypes) : aTypes.length ? L(`Faqat ${aTypes[0]}. PowerPoint → Animations’da yana bitta tur qo‘shing`, `Только ${aTypes[0]}. Добавьте ещё тип: PowerPoint → Animations`) : L('Yo‘q. Obyektni belgilang → Animations', 'Нет. Выделите объект → Animations (Анимация)'));
 
-  // text amount, font size, visuals
   const heavy = vis.filter(s => s.words > 90);
-  S.pres.push(heavy.length ? item('warn', L('Matn hajmi', 'Объём текста'), L(`Matn ko‘p (90 so‘zdan ortiq): ${list(nums(heavy))}-kartalar.`, `Много текста (больше 90 слов): карточки ${list(nums(heavy))}.`), L('1 karta — 1 fikr. Ko‘pi bilan 5 ta qisqa punkt qoldiring, qolganini og‘zaki aytasiz. Matn o‘rniga diagramma yoki jadval ishlating.', '1 карточка — 1 мысль. Оставьте до 5 коротких пунктов, остальное скажете устно. Вместо текста — диаграмма или таблица.'))
-    : item('ok', L('Matn hajmi', 'Объём текста'), L('Kartalar matn bilan to‘lib ketmagan.', 'Карточки не перегружены текстом.')));
+  put('text', heavy.length ? 'warn' : 'ok', heavy.length ? L(`Matn ko‘p: ${list(nums(heavy))}-kartalar`, `Много текста: карточки ${list(nums(heavy))}`) : null);
   const small = vis.filter(s => s.smallChars > 60);
-  if (small.length) S.pres.push(item('warn', L('Shrift o‘lchami', 'Размер шрифта'), L(`12 pt dan kichik matn bor: ${list(nums(small))}-kartalar.`, `Есть текст меньше 12 pt: карточки ${list(nums(small))}.`), L('Asosiy matn orqa qatordan o‘qilishi kerak. Matnni qisqartiring yoki kattalashtiring.', 'Основной текст должен читаться с задних рядов. Сократите текст или увеличьте шрифт.')));
+  put('font', small.length ? 'warn' : 'ok', small.length ? L(`12 pt dan kichik matn: ${list(nums(small))}-kartalar`, `Текст меньше 12 pt: карточки ${list(nums(small))}`) : null);
   const bare = vis.filter(s => !s.pics);
-  if (bare.length > Math.max(3, N * 0.3)) S.pres.push(item('warn', L('Vizual elementlar', 'Визуальные элементы'), L(`Rasm, diagramma yoki jadvalsiz kartalar: ${list(nums(bare))}.`, `Карточки без картинок, диаграмм или таблиц: ${list(nums(bare))}.`), L('Gamma’da rasm, ikonka, diagramma va grafiklardan foydalaning — bu baholashda alohida band.', 'Используйте в Gamma картинки, иконки, диаграммы и графики — это отдельный пункт оценки.')));
-  else S.pres.push(item('ok', L('Vizual elementlar', 'Визуальные элементы'), L('Ko‘pchilik kartalarda rasm, diagramma yoki jadval bor.', 'На большинстве карточек есть картинки, диаграммы или таблицы.')));
+  put('visual', bare.length > Math.max(3, N * 0.3) ? 'warn' : 'ok', bare.length > Math.max(3, N * 0.3) ? L(`Rasmsiz: ${list(nums(bare))}-kartalar`, `Без картинок: карточки ${list(nums(bare))}`) : null);
 
-  // sources & citations
+  const allLinks = vis.flatMap(s => s.links.map(l => Object.assign({ no: s.no }, l)));
+  const clickable = [...new Set(allLinks.filter(l => l.click).map(l => l.url))];
+  const plainOnly = [...new Set(allLinks.filter(l => !l.click).map(l => l.url))].filter(x => !clickable.includes(x));
+  put('links', !clickable.length ? 'bad' : plainOnly.length ? 'warn' : 'ok', !clickable.length ? L('Bosiladigan havola yo‘q', 'Нет кликабельных ссылок') : plainOnly.length ? L(`${clickable.length} ta bosiladi, ${plainOnly.length} tasi faqat matn — giperhavola qo‘ying`, `Кликабельных: ${clickable.length}, текстом без ссылки: ${plainOnly.length} — добавьте гиперссылку`) : L(`${clickable.length} ta havola`, `Ссылок: ${clickable.length}`));
+
   const srcSlide = vis.find(s => K.sources.test(s.n) && (s.links.length >= 1 || (s.text.match(/(?:19|20)\d\d/g) || []).length >= 2));
+  put('sources', srcSlide ? 'ok' : 'bad', srcSlide ? L(`${srcSlide.no}-karta`, `Карточка ${srcSlide.no}`) : L('Topilmadi', 'Не найдена'));
   const cites = vis.filter(s => s !== srcSlide).reduce((a, s) => a + (s.text.match(CITE) || []).length, 0);
-  S.pres.push(srcSlide ? item('ok', L('Manbalar kartasi', 'Карточка источников'), L(`${srcSlide.no}-karta.`, `Карточка ${srcSlide.no}.`))
-    : item('bad', L('Manbalar kartasi', 'Карточка источников'), L('Alohida “Manbalar / References” kartasi topilmadi.', 'Отдельная карточка «Источники / References» не найдена.'), L('Oxirida alohida karta qo‘shing, bitta formatda (APA): Muallif. (Yil). Sarlavha. URL. Masalan: DataReportal. (2025). Digital 2025: Uzbekistan. https://datareportal.com/…', 'Добавьте в конце отдельную карточку в одном формате (APA): Автор. (Год). Название. URL. Например: DataReportal. (2025). Digital 2025: Uzbekistan. https://datareportal.com/…')));
-  S.pres.push(cites ? item('ok', L('Matndagi iqtiboslar', 'Ссылки в тексте'), L(`${cites} ta, masalan “(Muallif, 2025)”.`, `${cites} шт., например «(Автор, 2025)».`))
-    : item('warn', L('Matndagi iqtiboslar', 'Ссылки в тексте'), L('Kartalarda “(Muallif, Yil)” ko‘rinishidagi iqtibos topilmadi.', 'На карточках нет ссылок вида «(Автор, Год)».'), L('Raqam, statistika va faktlar yoniga qisqa iqtibos qo‘ying: (DataReportal, 2025). Mezonlarda “akademik manbalar” bir necha marta talab qilinadi.', 'Рядом с цифрами и фактами ставьте короткую ссылку: (DataReportal, 2025). В критериях «академические источники» требуются несколько раз.')));
+  put('cite', cites ? 'ok' : 'warn', cites ? L(`${cites} ta`, `${cites} шт.`) : L('Topilmadi', 'Не найдены'));
 
-  // ----- 2. Technologies (part of 35%)
   const src = s => s === srcSlide;
-  const tr4 = [['iot', 'IoT'], ['ai', 'AI'], ['bigdata', 'Big Data'], ['cloud', 'SaaS / IaaS']];
-  const found = tr4.filter(([k]) => vis.some(s => !src(s) && K[k].test(s.n)));
-  const trendSlides = vis.filter(s => !src(s) && tr4.some(([k]) => K[k].test(s.n)));
-  if (!found.length) S.tech.push(item('bad', L('Texnologiya trendlari', 'Технологические тренды'), L('IoT, AI, Big Data yoki SaaS/IaaS haqida kartalar topilmadi.', 'Не найдены карточки про IoT, AI, Big Data или SaaS/IaaS.'), L('1–4 ta trend tanlang, jami 4 ta karta: har birida qanday joriy qilasiz (keyingi 5 yil), qanday foyda beradi, qanday muammolar bor. Manbalar bilan.', 'Выберите 1–4 тренда, всего 4 карточки: как внедрите (ближайшие 5 лет), какая польза, какие проблемы. С источниками.')));
+  const TR = [['iot', 'IoT'], ['ai', 'AI'], ['bigdata', 'Big Data'], ['cloud', 'SaaS/IaaS']];
+  const found = TR.filter(([k]) => vis.some(s => !src(s) && K[k].test(s.n))).map(f => f[1]);
+  const trendSlides = vis.filter(s => !src(s) && TR.some(([k]) => K[k].test(s.n)));
+  if (!found.length) { put('trends', 'bad', L('Topilmadi', 'Не найдены')); put('trendc', 'bad', L('Trendlar yo‘q', 'Нет трендов')); }
   else {
-    S.tech.push(item('ok', L('Texnologiya trendlari', 'Технологические тренды'), L(`Topildi: ${list(found.map(f => f[1]))}.`, `Найдено: ${list(found.map(f => f[1]))}.`)));
-    S.tech.push(trendSlides.length >= 4 ? item('ok', L('Trendlar kartalari', 'Карточки трендов'), L(`${trendSlides.length} ta karta: ${list(nums(trendSlides))}.`, `Карточек: ${trendSlides.length} (${list(nums(trendSlides))}).`))
-      : item('warn', L('Trendlar kartalari', 'Карточки трендов'), L(`${trendSlides.length} ta karta (${list(nums(trendSlides))}). Talab — jami 4 ta.`, `Карточек: ${trendSlides.length} (${list(nums(trendSlides))}). Требуется всего 4.`), L('Masalan: 1 trend — 4 karta, 2 trend — 2 + 2, 4 trend — har biriga 1 karta.', 'Например: 1 тренд — 4 карточки, 2 тренда — 2 + 2, 4 тренда — по 1 карточке.')));
+    put('trends', trendSlides.length >= 4 ? 'ok' : 'warn', trendSlides.length >= 4 ? L(`${list(found)} · ${trendSlides.length} ta karta`, `${list(found)} · карточек: ${trendSlides.length}`) : L(`${list(found)} · ${trendSlides.length} ta karta, 4 ta kerak`, `${list(found)} · карточек: ${trendSlides.length}, нужно 4`));
     const tt = norm(trendSlides.map(s => s.text).join(' '));
-    const miss = [[K.benefit, L('foyda va samaradorlik', 'польза и эффективность')], [K.problem, L('muammolar, xavflar, xarajatlar', 'проблемы, риски, затраты')], [K.future, L('joriy qilish rejasi (qachon, qanday bosqichlarda)', 'план внедрения (когда, какими этапами)')]].filter(([r]) => !r.test(tt));
-    S.tech.push(miss.length ? item('warn', L('Trendlar mazmuni', 'Содержание трендов'), L(`Topilmadi: ${list(miss.map(m => m[1].uz))}.`, `Не найдено: ${list(miss.map(m => m[1].ru))}.`), L('Har bir trendda: qanday joriy qilasiz, qanday foyda beradi, qanday muammo va cheklovlar bor. Mezonlarda “cheklovlar” va “dalillar” alohida baholanadi.', 'Для каждого тренда: как внедрите, какая польза, какие проблемы и ограничения. В критериях отдельно оцениваются «ограничения» и «доказательства».'))
-      : item('ok', L('Trendlar mazmuni', 'Содержание трендов'), L('Foyda, muammolar va joriy qilish rejasi tilga olingan.', 'Упомянуты польза, проблемы и план внедрения.')));
+    const miss = [[K.benefit, L('foydasi', 'польза')], [K.problem, L('muammolar', 'проблемы')], [K.future, L('joriy qilish rejasi', 'план внедрения')]].filter(([r]) => !r.test(tt)).map(m => m[1]);
+    put('trendc', miss.length ? 'warn' : 'ok', miss.length ? L(`Topilmadi: ${list(miss.map(m => m.uz))}`, `Не найдено: ${list(miss.map(m => m.ru))}`) : null);
   }
 
-  // ----- 2b. Network (part of 35%)
   const SOCIAL = /ijtimoiy tarmoq\w*|ижтимоий тармоқ\w*|социальн\w* сет\w*|social (?:network|media)\w*/giu;
   const netSlides = vis.filter(s => !src(s) && (K.device.test(s.n) || K.topo.test(s.n) || (K.net.test(s.n.replace(SOCIAL, ' ')) && !K.insta.test(s.n))));
   const nt = norm(netSlides.map(s => s.text).join(' '));
-  if (!netSlides.length) S.net.push(item('bad', L('Tarmoq bo‘limi', 'Раздел «Сеть»'), L('Tarmoq haqida kartalar topilmadi.', 'Карточки про сеть не найдены.'), L('3–4 ta karta: ehtiyoj va topologiya, qurilmalarning aniq modellari, ulanish turi, kabel va provayder, Draw.io sxemasi.', '3–4 карточки: потребности и топология, точные модели устройств, тип подключения, кабели и провайдер, схема Draw.io.')));
-  else {
-    S.net.push(netSlides.length >= 3 ? item('ok', L('Tarmoq kartalari', 'Карточки сети'), L(`${netSlides.length} ta: ${list(nums(netSlides))}.`, `${netSlides.length} шт.: ${list(nums(netSlides))}.`))
-      : item('warn', L('Tarmoq kartalari', 'Карточки сети'), L(`${netSlides.length} ta karta. Talab — 3–4 ta.`, `Карточек: ${netSlides.length}. Требуется 3–4.`), L('Tarmoqqa 3–4 karta ajrating.', 'Отведите на сеть 3–4 карточки.')));
-    S.net.push(K.topo.test(nt) ? item('ok', L('Topologiya', 'Топология'), L('Topologiya ko‘rsatilgan.', 'Топология указана.'))
-      : item('bad', L('Topologiya', 'Топология'), L('Topologiya topilmadi.', 'Топология не найдена.'), L('Topologiyani nomlang (kichik biznes uchun odatda yulduz — star) va NEGA aynan shuni tanlaganingizni yozing.', 'Назовите топологию (для малого бизнеса обычно «звезда») и объясните, ПОЧЕМУ выбрали её.')));
-    const models = [...new Set((netSlides.map(s => s.text).join(' ').match(K.model) || []).map(s => s.trim()))];
-    S.net.push(models.length ? item('ok', L('Qurilma modellari', 'Модели устройств'), L(`Topildi: ${list(models.slice(0, 5))}.`, `Найдено: ${list(models.slice(0, 5))}.`))
-      : item('bad', L('Qurilma modellari', 'Модели устройств'), K.device.test(nt) ? L('Router/switch tilga olingan, lekin aniq model topilmadi.', 'Router/switch упомянуты, но точная модель не найдена.') : L('Tarmoq qurilmalari topilmadi.', 'Сетевые устройства не найдены.'), L('Aniq modelni va tanlash sababini yozing, masalan: “TP-Link Archer AX55 — Wi-Fi 6, mehmonlar uchun alohida tarmoq”.', 'Укажите точную модель и причину выбора, например: «TP-Link Archer AX55 — Wi-Fi 6, отдельная гостевая сеть».')));
-    S.net.push(K.cable.test(nt) ? item('ok', L('Kabel va ulanish', 'Кабели и подключение'), L('Kabel yoki ulanish turi ko‘rsatilgan.', 'Тип кабеля или подключения указан.'))
-      : item('warn', L('Kabel va ulanish', 'Кабели и подключение'), L('Kabel turi topilmadi.', 'Тип кабеля не найден.'), L('Kabel turini yozing (masalan, Cat6 UTP) va qaysi qurilmalar kabel, qaysilari Wi-Fi orqali ulanishini.', 'Укажите тип кабеля (например, Cat6 UTP) и какие устройства по кабелю, а какие по Wi-Fi.')));
-    S.net.push(K.isp.test(nt) ? item('ok', L('Provayder', 'Провайдер'), L('Provayder yoki tarif ko‘rsatilgan.', 'Провайдер или тариф указан.'))
-      : item('warn', L('Provayder', 'Провайдер'), L('Internet provayderi topilmadi.', 'Интернет-провайдер не найден.'), L('Provayder, ulanish turi (masalan, optika GPON) va tarifni yozing, manbasi bilan.', 'Укажите провайдера, тип подключения (например, оптика GPON) и тариф, с источником.')));
-    const diagSlide = netSlides.find(s => s.pics && (K.diagram.test(s.n) || dio));
-    S.net.push(diagSlide ? item('ok', L('Tarmoq sxemasi', 'Схема сети'), L(`${diagSlide.no}-kartada sxema rasmi bor.`, `На карточке ${diagSlide.no} есть изображение схемы.`))
-      : item(netSlides.some(s => s.pics) ? 'warn' : 'bad', L('Tarmoq sxemasi', 'Схема сети'), L('Tarmoq kartalarida Draw.io sxemasi aniqlanmadi.', 'На карточках сети схема Draw.io не обнаружена.'), L('Draw.io’da sxemani o‘zingiz chizing (AI taqiqlangan): File → Export as → PNG va Gamma’ga qo‘ying. Kartada “Draw.io sxemasi” deb yozib qo‘ying.', 'Нарисуйте схему в Draw.io сами (AI запрещён): File → Export as → PNG и вставьте в Gamma. Подпишите на карточке «Схема Draw.io».')));
-  }
-  // Draw.io file
-  if (dio && dio.error) S.net.push(item('warn', L('Draw.io fayli', 'Файл Draw.io'), L('Faylda Draw.io diagrammasi topilmadi.', 'В файле не найдена диаграмма Draw.io.'), L('.drawio faylni yuklang (File → Save as) yoki PNG’ni “Include a copy of my diagram” belgilangan holda eksport qiling.', 'Загрузите .drawio (File → Save as) или экспортируйте PNG с галочкой “Include a copy of my diagram”.')));
+  const nf = L('Topilmadi', 'Не найдено');
+  put('net', !netSlides.length ? 'bad' : netSlides.length >= 3 ? 'ok' : 'warn', !netSlides.length ? nf : netSlides.length >= 3 ? L(`${netSlides.length} ta karta`, `Карточек: ${netSlides.length}`) : L(`${netSlides.length} ta karta, 3–4 ta kerak`, `Карточек: ${netSlides.length}, нужно 3–4`));
+  put('topo', K.topo.test(nt) ? 'ok' : 'bad', K.topo.test(nt) ? null : nf);
+  const models = [...new Set((netSlides.map(s => s.text).join(' ').match(K.model) || []).map(s => s.trim()))];
+  put('models', models.length ? 'ok' : 'bad', models.length ? list(models.slice(0, 4)) : L('Aniq model topilmadi (masalan, TP-Link Archer AX55)', 'Точная модель не найдена (например, TP-Link Archer AX55)'));
+  put('cable', K.cable.test(nt) ? 'ok' : 'warn', K.cable.test(nt) ? null : nf);
+  put('isp', K.isp.test(nt) ? 'ok' : 'warn', K.isp.test(nt) ? null : nf);
+  const diag = netSlides.find(s => s.pics && (K.diagram.test(s.n) || dio));
+  let dS = diag ? 'ok' : netSlides.some(s => s.pics) ? 'warn' : 'bad';
+  let dN = diag ? L(`${diag.no}-kartada sxema`, `Схема на карточке ${diag.no}`) : L('Tarmoq kartalarida sxema rasmi topilmadi', 'На карточках сети нет изображения схемы');
+  if (dio && dio.error) { dS = dS === 'ok' ? 'warn' : dS; dN = L(dN.uz + ' · Draw.io faylida sxema topilmadi', dN.ru + ' · в файле Draw.io схема не найдена'); }
   else if (dio) {
-    const probs = [];
-    if (dio.devices < 4) probs.push(L(`qurilmalar kam (${dio.devices})`, `мало устройств (${dio.devices})`));
-    if (dio.edges < Math.max(1, dio.devices - 1)) probs.push(L(`ulanishlar kam (${dio.edges})`, `мало соединений (${dio.edges})`));
-    if (dio.loose > 0 && dio.edges) probs.push(L(`${dio.loose} ta qurilma chiziqqa ulanmagan`, `не соединено линией устройств: ${dio.loose}`));
-    if (!dio.models.length) probs.push(L('yozuvlarda aniq modellar yo‘q', 'в подписях нет точных моделей'));
-    if (!dio.cable) probs.push(L('kabel turi yozilmagan', 'тип кабеля не подписан'));
-    if (!dio.isp) probs.push(L('internet/provayder ko‘rsatilmagan', 'не показан интернет/провайдер'));
-    const det = L(`Qurilmalar: ${dio.devices}, ulanishlar: ${dio.edges}${dio.models.length ? ', modellar: ' + list(dio.models.slice(0, 3)) : ''}.`, `Устройств: ${dio.devices}, соединений: ${dio.edges}${dio.models.length ? ', модели: ' + list(dio.models.slice(0, 3)) : ''}.`);
-    S.net.push(probs.length ? item('warn', L('Draw.io sxemasi', 'Схема Draw.io'), det, L('Tuzating: ' + list(probs.map(p => p.uz)) + '. Chiziqni qurilmaning chetidagi ko‘k strelkadan torting, shunda u ulanadi; ustiga ikki marta bosib, modelni va kabelni yozing.', 'Исправьте: ' + list(probs.map(p => p.ru)) + '. Тяните линию от синей стрелки на краю устройства, тогда она прикрепится; двойной щелчок — подпишите модель и кабель.'))
-      : item('ok', L('Draw.io sxemasi', 'Схема Draw.io'), det));
+    const p = [];
+    if (dio.devices < 4) p.push(L('qurilmalar kam', 'мало устройств'));
+    if (dio.edges < Math.max(1, dio.devices - 1)) p.push(L('ulanishlar kam', 'мало соединений'));
+    if (dio.loose > 0 && dio.edges) p.push(L(`${dio.loose} ta qurilma ulanmagan`, `не подключено устройств: ${dio.loose}`));
+    if (!dio.models.length) p.push(L('modellar yozilmagan', 'не подписаны модели'));
+    if (!dio.cable) p.push(L('kabel yozilmagan', 'не подписан кабель'));
+    if (!dio.isp) p.push(L('internet ko‘rsatilmagan', 'не показан интернет'));
+    if (p.length && dS === 'ok') dS = 'warn';
+    dN = L(`${dN.uz} · Draw.io: ${dio.devices} qurilma, ${dio.edges} ulanish${p.length ? '; ' + list(p.map(x => x.uz)) : ''}`, `${dN.ru} · Draw.io: устройств ${dio.devices}, соединений ${dio.edges}${p.length ? '; ' + list(p.map(x => x.ru)) : ''}`);
   }
+  put('diagram', dS, dN);
 
-  // ----- 3. Figma + W3C (part of 35%)
-  const allLinks = vis.flatMap(s => s.links.map(l => Object.assign({ no: s.no }, l)));
-  const fig = allLinks.filter(l => /figma\.com\//i.test(l.url));
-  const figProto = fig.find(l => /figma\.com\/(proto|make)\//i.test(l.url));
-  if (!fig.length) S.proto.push(item('bad', L('Figma havolasi', 'Ссылка на Figma'), L('Taqdimotda Figma havolasi topilmadi.', 'В презентации не найдена ссылка на Figma.'), L('Figma’da Share → Anyone: can view → Copy prototype link. Havolani kartaga tugma yoki matn sifatida qo‘ying.', 'В Figma: Share → Anyone: can view → Copy prototype link. Вставьте ссылку на карточку кнопкой или текстом.')));
-  else if (!figProto) S.proto.push(item('warn', L('Figma havolasi', 'Ссылка на Figma'), L(`Havola bor (${fig[0].no}-karta), lekin bu prototip havolasi emas (…/design/…).`, `Ссылка есть (карточка ${fig[0].no}), но это не ссылка на прототип (…/design/…).`), L('Prototip havolasini bering: Share → Copy prototype link (manzil figma.com/proto/… bilan boshlanadi).', 'Дайте ссылку на прототип: Share → Copy prototype link (адрес начинается с figma.com/proto/…).')));
-  else S.proto.push(item(figProto.click ? 'ok' : 'warn', L('Figma havolasi', 'Ссылка на Figma'), L(`Prototip havolasi ${figProto.no}-kartada.`, `Ссылка на прототип на карточке ${figProto.no}.`), figProto.click ? null : L('Havola matn sifatida yozilgan, lekin bosilmaydi. Matnni belgilab, unga havola qo‘ying.', 'Ссылка написана текстом, но не кликается. Выделите текст и добавьте гиперссылку.')));
-  const w3 = [['usab', 'Usability', L('qulaylik', 'удобство')], ['access', 'Accessibility', L('hammaboplik', 'доступность')], ['secur', 'Security', L('xavfsizlik', 'безопасность')], ['priv', 'Privacy', L('maxfiylik', 'конфиденциальность')]];
-  const w3Slides = vis.filter(s => !src(s) && w3.some(([k]) => K[k].test(s.n)));
-  const wt = norm(w3Slides.map(s => s.text).join(' '));
-  const wMiss = w3.filter(([k]) => !K[k].test(wt));
-  S.proto.push(!wMiss.length ? item('ok', L('W3C standartlari', 'Стандарты W3C'), L(`4 tasi ham bor: usability, accessibility, security, privacy (${list(nums(w3Slides))}-kartalar).`, `Есть все 4: usability, accessibility, security, privacy (карточки ${list(nums(w3Slides))}).`))
-    : item(wMiss.length >= 3 ? 'bad' : 'warn', L('W3C standartlari', 'Стандарты W3C'), L(`Topilmadi: ${list(wMiss.map(w => `${w[1]} (${w[2].uz})`))}.`, `Не найдено: ${list(wMiss.map(w => `${w[1]} (${w[2].ru})`))}.`), L('3 ta karta: Usability · Accessibility · Security + Privacy. Har birida prototipingizdan skrinshot va nima qilganingiz: masalan, “kontrast 5,1:1 (WebAIM)”, “parol talablari”, “maxfiylik siyosatiga rozilik”.', '3 карточки: Usability · Accessibility · Security + Privacy. На каждой — скриншот прототипа и что сделано: например, «контраст 5,1:1 (WebAIM)», «требования к паролю», «согласие с политикой конфиденциальности».')));
-  if (w3Slides.length && w3Slides.filter(s => s.pics).length === 0) S.proto.push(item('warn', L('W3C — skrinshotlar', 'W3C — скриншоты'), L('W3C kartalarida rasm topilmadi.', 'На карточках W3C нет изображений.'), L('Har bir W3C kartasiga Figma prototipidan skrinshot qo‘ying va kerakli joyni raqam bilan belgilang.', 'Добавьте на каждую карточку W3C скриншот прототипа и отметьте нужное место цифрой.')));
-  if (w3Slides.length && w3Slides.length < 3) S.proto.push(item('warn', L('W3C kartalari soni', 'Количество карточек W3C'), L(`${w3Slides.length} ta. Talab — 3 ta.`, `${w3Slides.length} шт. Требуется 3.`), L('Figma bo‘limi: 1 ta havola kartasi + 3 ta W3C kartasi.', 'Раздел Figma: 1 карточка со ссылкой + 3 карточки W3C.')));
-
-  // ----- 3b. Instagram (part of 35%)
   const ig = allLinks.filter(l => /instagram\.com\//i.test(l.url));
-  const igProfile = ig.find(l => /instagram\.com\/(?!p\/|reel|stories|explore)[A-Za-z0-9._]+/i.test(l.url));
-  S.insta.push(igProfile ? item(igProfile.click ? 'ok' : 'warn', L('Instagram havolasi', 'Ссылка на Instagram'), L(`Profil havolasi ${igProfile.no}-kartada.`, `Ссылка на профиль на карточке ${igProfile.no}.`), igProfile.click ? null : L('Havola bosilmaydi — matnga giperhavola qo‘ying.', 'Ссылка не кликается — добавьте гиперссылку.'))
-    : item('bad', L('Instagram havolasi', 'Ссылка на Instagram'), ig.length ? L('Instagram havolasi bor, lekin u profilga emas (post yoki reels).', 'Ссылка на Instagram есть, но не на профиль (пост или reels).') : L('Instagram profiliga havola topilmadi.', 'Ссылка на профиль Instagram не найдена.'), L('Profilda Share profile → Copy link. Profil ochiq (Public) bo‘lsin.', 'В профиле Share profile → Copy link. Профиль должен быть открытым (Public).')));
+  const igP = ig.find(l => /instagram\.com\/(?!p\/|reel|stories|explore)[A-Za-z0-9._]+/i.test(l.url));
+  put('iglink', igP ? (igP.click ? 'ok' : 'warn') : 'bad', igP ? (igP.click ? L(`${igP.no}-karta`, `Карточка ${igP.no}`) : L(`${igP.no}-karta, lekin havola bosilmaydi`, `Карточка ${igP.no}, но ссылка не кликается`)) : ig.length ? L('Havola profilga emas (post yoki reels)', 'Ссылка не на профиль (пост или reels)') : L('Topilmadi', 'Не найдена'));
   const igSlides = vis.filter(s => !src(s) && K.insta.test(s.n));
-  S.insta.push(igSlides.length >= 4 ? item('ok', L('Instagram kartalari', 'Карточки Instagram'), L(`${igSlides.length} ta: ${list(nums(igSlides))}.`, `${igSlides.length} шт.: ${list(nums(igSlides))}.`))
-    : item(igSlides.length ? 'warn' : 'bad', L('Instagram kartalari', 'Карточки Instagram'), L(`${igSlides.length} ta karta. Talab — 4 ta (1 havola + 3 tahlil).`, `Карточек: ${igSlides.length}. Требуется 4 (1 ссылка + 3 анализа).`), L('3 ta tahlil kartasi: nega Instagram, obunachilarni qanday yig‘dingiz (usullar, natijalar), kelajak rejasi.', '3 карточки анализа: почему Instagram, как набрали подписчиков (методы, результаты), план на будущее.')));
+  const it = norm(igSlides.map(s => s.text).join(' '));
+  const igMiss = [[K.igWhy, L('nega Instagram', 'почему Instagram')], [K.igHow, L('qanday yig‘ildi', 'как набрали')], [K.igFuture, L('keyingi reja', 'план дальше')]].filter(([r]) => !r.test(it)).map(m => m[1]);
+  const igOk = igSlides.length >= 4 && !igMiss.length;
+  put('igslides', igOk ? 'ok' : igSlides.length ? 'warn' : 'bad', L(`${igSlides.length} ta karta${igSlides.length < 4 ? ', 4 ta kerak' : ''}${igMiss.length ? '; topilmadi: ' + list(igMiss.map(m => m.uz)) : ''}`, `Карточек: ${igSlides.length}${igSlides.length < 4 ? ', нужно 4' : ''}${igMiss.length ? '; не найдено: ' + list(igMiss.map(m => m.ru)) : ''}`));
   const fnum = s => { for (const rx of FOLLOW) { const m = s.text.match(rx); if (m) return +m[1].replace(/[\s.,]/g, ''); } return 0; };
-  const linkSlide = igProfile && vis.find(s => s.no === igProfile.no);
+  const linkSlide = igP && vis.find(s => s.no === igP.no);
   const fAll = vis.map(fnum).filter(Boolean);
-  const followers = (linkSlide && fnum(linkSlide)) || (fAll.length ? Math.min(...fAll) : 0);
-  if (followers) S.insta.push(item(followers >= 150 ? 'ok' : 'bad', L('Obunachilar', 'Подписчики'), L(`Taqdimotda: ${followers} ta obunachi.`, `В презентации подписчиков: ${followers}.`), followers >= 150 ? null : L('Talab — 150–200 obunachi.', 'Требуется 150–200 подписчиков.')));
-  else S.insta.push(item('info', L('Obunachilar', 'Подписчики'), L('Obunachilar soni taqdimotda topilmadi.', 'Число подписчиков в презентации не найдено.'), L('Natijani raqam bilan ko‘rsating (masalan, “186 obunachi”) va profil skrinshotini qo‘ying.', 'Покажите результат цифрой (например, «186 подписчиков») и добавьте скриншот профиля.')));
-  if (igSlides.length) {
-    const it = norm(igSlides.map(s => s.text).join(' '));
-    const m = [[K.igWhy, L('nega Instagram', 'почему Instagram')], [K.igHow, L('qanday usullar bilan yig‘ildi', 'какими методами набрали')], [K.igFuture, L('kelajak rejasi', 'план на будущее')]].filter(([r]) => !r.test(it));
-    if (m.length) S.insta.push(item('warn', L('Instagram tahlili', 'Анализ Instagram'), L(`Topilmadi: ${list(m.map(x => x[1].uz))}.`, `Не найдено: ${list(m.map(x => x[1].ru))}.`), L('Har biriga alohida karta: sabab va auditoriya; usullar va natijalar (raqamlar bilan); keyingi qadamlar va ko‘rsatkichlar.', 'На каждое — отдельная карточка: причина и аудитория; методы и результаты (с цифрами); следующие шаги и показатели.')));
-  }
-  return { N, hiddenCount: slides.length - N, slides, S, allLinks, tTypes, aTypes };
-}
+  const fol = (linkSlide && fnum(linkSlide)) || (fAll.length ? Math.min(...fAll) : 0);
+  put('igfollow', fol ? (fol >= 150 ? 'ok' : 'bad') : 'info', fol ? L(`Taqdimotda: ${fol}${fol < 150 ? ' — kamida 150 kerak' : ''}`, `В презентации: ${fol}${fol < 150 ? ' — нужно минимум 150' : ''}`) : L('Taqdimotda soni ko‘rsatilmagan', 'В презентации число не указано'));
 
-// ---------------------------------------------------------------- manual checklist
-const MANUAL = [
-  [L('Taqdimot', 'Презентация'), [
-    L('Taqdimot Gamma’da yaratilgan; PowerPoint’da faqat animatsiya va o‘tishlar qo‘shilgan', 'Презентация создана в Gamma; в PowerPoint добавлены только анимации и переходы'),
-    L('Qo‘lda tahrir: “oldin / keyin” skrinshotlari himoya uchun tayyor', 'Ручные правки: скриншоты «до / после» готовы к защите'),
-    L('Present rejimida hamma kartalar o‘qiladi, hech narsa chiqib ketmagan', 'В режиме Present все карточки читаются, ничего не вылезает'),
-  ]],
-  [L('Tarmoq', 'Сеть'), [L('Sxemani Draw.io’da o‘zimiz chizdik (AI emas) va har bir chiziqni tushuntira olamiz', 'Схему нарисовали сами в Draw.io (не AI) и можем объяснить каждую линию')]],
-  [L('Figma va Instagram', 'Figma и Instagram'), [
-    L('Figma: kamida 5 sahifa, hamma tugmalar bog‘langan, Present’da ishlaydi', 'Figma: минимум 5 страниц, все кнопки связаны, работает в Present'),
-    L('Figma havolasi yashirin oynada (Ctrl + Shift + N) login so‘ramasdan ochiladi', 'Ссылка Figma открывается в режиме инкогнито (Ctrl + Shift + N) без входа'),
-    L('Instagram: 150–200 obunachi, bio, Highlights, kamida 3 ta post (izoh, heshteg, layk)', 'Instagram: 150–200 подписчиков, bio, Highlights, минимум 3 поста (описание, хештеги, лайки)'),
-    L('Instagram profili ochiq (Public)', 'Профиль Instagram открытый (Public)'),
-  ]],
-  [L('Himoya (10%)', 'Защита (10%)'), [
-    L('Rollar bo‘lingan: har kim gapiradi va boshqa bo‘limlar savoliga ham javob bera oladi', 'Роли распределены: каждый выступает и может ответить на вопросы по другим разделам'),
-    L('Hissa jadvali tayyor (kim nima qildi)', 'Таблица вклада готова (кто что сделал)'),
-    L('Taymer bilan 2 marta repetitsiya qildik (30–40 daqiqa)', 'Дважды отрепетировали с таймером (30–40 минут)'),
-  ]],
-];
-function renderManual() {
-  const saved = JSON.parse(localStorage.getItem('dbb-manual') || '{}');
-  $('#manual').innerHTML = MANUAL.map(([g, items], gi) => `<div class="mgroup">${esc(tr(g))}</div>` + items.map((it, ii) => {
-    const k = `${gi}-${ii}`;
-    return `<label class="mitem"><input type="checkbox" data-k="${k}" ${saved[k] ? 'checked' : ''}><span>${esc(tr(it))}</span></label>`;
-  }).join('')).join('');
-  $('#manual').querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
-    const s = JSON.parse(localStorage.getItem('dbb-manual') || '{}'); s[cb.dataset.k] = cb.checked; localStorage.setItem('dbb-manual', JSON.stringify(s));
-  }));
+  const fig = allLinks.filter(l => /figma\.com\//i.test(l.url));
+  const fp = fig.find(l => /figma\.com\/(proto|make)\//i.test(l.url));
+  put('flink', fp ? (fp.click ? 'ok' : 'warn') : fig.length ? 'warn' : 'bad', fp ? (fp.click ? L(`${fp.no}-karta`, `Карточка ${fp.no}`) : L(`${fp.no}-karta, lekin havola bosilmaydi`, `Карточка ${fp.no}, но ссылка не кликается`)) : fig.length ? L('Bu prototip havolasi emas: Share → Copy prototype link', 'Это не ссылка на прототип: Share → Copy prototype link') : L('Topilmadi', 'Не найдена'));
+  const W3 = [['usab', 'usability'], ['access', 'accessibility'], ['secur', 'security'], ['priv', 'privacy']];
+  const w3Slides = vis.filter(s => !src(s) && W3.some(([k]) => K[k].test(s.n)));
+  const wt = norm(w3Slides.map(s => s.text).join(' '));
+  const wMiss = W3.filter(([k]) => !K[k].test(wt)).map(w => w[1]);
+  const noShots = w3Slides.length && !w3Slides.some(s => s.pics);
+  put('w3c', wMiss.length >= 3 ? 'bad' : (wMiss.length || noShots) ? 'warn' : 'ok', wMiss.length ? L(`Topilmadi: ${list(wMiss)}${noShots ? '; skrinshot yo‘q' : ''}`, `Не найдено: ${list(wMiss)}${noShots ? '; нет скриншотов' : ''}`) : noShots ? L('Kartalarda prototip skrinshoti yo‘q', 'На карточках нет скриншотов прототипа') : L('4 tasi ham bor', 'Есть все 4'));
+  put('fslides', w3Slides.length >= 3 && fig.length ? 'ok' : 'warn', L(`W3C kartalari: ${w3Slides.length}${w3Slides.length < 3 ? ', 3 ta kerak' : ''}${fig.length ? '' : '; Figma havolasi yo‘q'}`, `Карточек W3C: ${w3Slides.length}${w3Slides.length < 3 ? ', нужно 3' : ''}${fig.length ? '' : '; нет ссылки на Figma'}`));
+  return { N, R };
 }
 
 // ---------------------------------------------------------------- render
-const SECTIONS = [
-  ['pres', L('Taqdimot (Gamma)', 'Презентация (Gamma)'), L('20%', '20%')],
-  ['tech', L('Texnologiyalar: IoT · AI · Big Data · SaaS/IaaS', 'Технологии: IoT · AI · Big Data · SaaS/IaaS'), L('35% — tarmoq bilan birga', '35% — вместе с сетью')],
-  ['net', L('Tarmoq', 'Сеть'), L('35% — texnologiyalar bilan birga', '35% — вместе с технологиями')],
-  ['proto', L('Figma prototipi va W3C', 'Прототип Figma и W3C'), L('35% — Instagram bilan birga', '35% — вместе с Instagram')],
-  ['insta', L('Instagram', 'Instagram'), L('35% — Figma bilan birga', '35% — вместе с Figma')],
-];
 const ICON = { ok: '✓', warn: '!', bad: '✕', info: 'i' };
-function render(R) {
-  const all = Object.values(R.S).flat();
-  const c = s => all.filter(i => i.status === s).length;
-  const verdict = c('bad') ? u('v_bad') : c('warn') ? u('v_warn') : u('v_ok');
-  $('#summary').innerHTML = `<h2>${esc(u('res_h'))}</h2>
-    <div class="counts"><span class="cnt ok">✓ ${c('ok')} ${esc(u('cnt').ok)}</span><span class="cnt warn">! ${c('warn')} ${esc(u('cnt').warn)}</span><span class="cnt bad">✕ ${c('bad')} ${esc(u('cnt').bad)}</span></div>
-    <p class="verdict">${esc(verdict)}</p><div class="meta">${esc(u('meta')(R.N, R.fileName))}${R.hiddenCount ? ` · ${R.hiddenCount} ${esc(u('hidden'))}` : ''}</div>`;
-  $('#sections').innerHTML = SECTIONS.map(([k, title, w]) => `<div class="sec"><div class="sech"><h2>${esc(tr(title))}</h2><span class="w">${esc(tr(w))}</span></div>` +
-    R.S[k].map(i => `<div class="item ${i.status}"><span class="ic">${ICON[i.status]}</span><div><h3>${esc(tr(i.title))}</h3><p>${esc(tr(i.detail))}</p>${i.fix ? `<div class="fix"><b>${esc(u('fix'))}</b> ${esc(tr(i.fix))}</div>` : ''}</div></div>`).join('') + '</div>').join('');
-  const th = u('th');
-  $('#slides').innerHTML = `<table class="sl"><tr>${th.map(h => `<th>${esc(h)}</th>`).join('')}</tr>` + R.slides.map(s => `<tr${s.hidden ? ' class="m"' : ''}><td>${s.no}</td><td>${esc(s.title.slice(0, 70) || '—')}${s.hidden ? ` <span class="m">(${esc(u('hidden'))})</span>` : ''}</td><td class="c">${s.words}</td><td class="c">${s.hasId ? '<span class="y">✓</span>' : '<span class="n">✕</span>'}</td><td class="c">${s.transition && s.transition !== 'cut' ? esc(cap(s.transition)) : '<span class="m">—</span>'}</td><td class="c">${s.anims.length || '<span class="m">—</span>'}</td><td class="c">${s.pics || '<span class="m">—</span>'}</td></tr>`).join('') + '</table>';
-  const uniq = [...new Map(R.allLinks.map(l => [l.url, l])).values()];
-  $('#links').innerHTML = uniq.length ? `<ul class="links">${uniq.map(l => `<li>${l.no}: <a href="${esc(/^www\./i.test(l.url) ? 'https://' + l.url : l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.url)}</a></li>`).join('')}</ul>` : `<p>${esc(u('nolinks'))}</p>`;
-  renderManual();
+function render() {
+  const saved = JSON.parse(localStorage.getItem('dbb-manual') || '{}');
+  $('#req').innerHTML = GROUPS.map(g => `<section><h2>${esc(tr(g.t))}${g.w ? `<span>${g.w}</span>` : ''}</h2><ul>` + g.items.map(([id, kind, text]) => {
+    const r = RES && RES.R[id];
+    let mark;
+    if (kind === 'm') mark = `<input type="checkbox" data-k="${id}" ${saved[id] ? 'checked' : ''} aria-label="✓">`;
+    else if (kind === 'i') mark = '<span class="mk dot"></span>';
+    else mark = r ? `<span class="mk ${r.s}">${ICON[r.s]}</span>` : '<span class="mk wait"></span>';
+    const note = kind === 'a' && r && r.note ? `<small class="${r.s}">${esc(tr(r.note))}</small>` : '';
+    return `<li class="${kind}${r ? ' ' + r.s : ''}"><label>${mark}<span>${esc(tr(text))}${note}</span></label></li>`;
+  }).join('') + '</ul></section>').join('');
+  $('#req').querySelectorAll('input[data-k]').forEach(cb => cb.addEventListener('change', () => {
+    const s = JSON.parse(localStorage.getItem('dbb-manual') || '{}'); s[cb.dataset.k] = cb.checked; localStorage.setItem('dbb-manual', JSON.stringify(s));
+  }));
+  if (RES) {
+    const all = Object.values(RES.R), c = s => all.filter(x => x.s === s).length;
+    $('#sum').innerHTML = `<b class="ok">✓ ${c('ok')}</b><b class="warn">! ${c('warn')}</b><b class="bad">✕ ${c('bad')}</b><span>${esc(RES.file)} · ${esc(u('cards')(RES.N))}</span>`;
+    $('#sum').hidden = false;
+  } else $('#sum').hidden = true;
+}
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = u(el.dataset.i18n); });
+  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
+  $('#nameP').textContent = FILES.p ? FILES.p.name : u('none');
+  $('#nameD').textContent = FILES.d ? FILES.d.name : u('none');
+  document.title = 'DBB — ' + u('title');
+  render();
 }
 
 // ---------------------------------------------------------------- wiring
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 4500); }
-function setFile(kind, file) {
-  FILES[kind] = file;
-  const drop = kind === 'p' ? $('#dropP') : $('#dropD');
-  drop.classList.toggle('has', !!file);
-  (kind === 'p' ? $('#nameP') : $('#nameD')).textContent = file ? file.name : '';
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 4000); }
+function setFile(kind, f) {
+  FILES[kind] = f;
+  const el = kind === 'p' ? $('#nameP') : $('#nameD');
+  el.textContent = f ? f.name : u('none');
+  el.closest('.file').classList.toggle('has', !!f);
   $('#run').disabled = !FILES.p;
 }
-function wireDrop(drop, input, kind) {
+function wire(box, input, kind) {
   input.addEventListener('change', () => { if (input.files[0]) setFile(kind, input.files[0]); });
-  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) setFile(kind, f); });
+  ['dragenter', 'dragover'].forEach(ev => box.addEventListener(ev, e => { e.preventDefault(); box.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => box.addEventListener(ev, e => { e.preventDefault(); box.classList.remove('over'); }));
+  box.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) setFile(kind, f); });
 }
 async function run() {
-  const btn = $('#run');
   if (!/\.pptx$/i.test(FILES.p.name)) { toast(u('notpptx')); return; }
-  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${esc(u('running'))}`;
+  const btn = $('#run');
+  btn.disabled = true; btn.textContent = u('running');
   try {
     const slides = await parsePptx(FILES.p);
     let dio = null;
     if (FILES.d) { try { dio = await parseDrawio(FILES.d); } catch (e) { dio = { error: true }; } }
-    RESULT = Object.assign(check(slides, dio), { fileName: FILES.p.name });
-    render(RESULT);
-    $('#out').hidden = false;
-    $('#summary').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    RES = Object.assign(evaluate(slides, dio), { file: FILES.p.name });
+    render();
+    $('#sum').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
     toast(e.message === 'notpptx' ? u('notpptx') : u('badfile'));
-  } finally {
-    btn.disabled = !FILES.p; btn.textContent = u('run');
-  }
+  } finally { btn.disabled = !FILES.p; btn.textContent = u('run'); }
 }
 document.addEventListener('DOMContentLoaded', () => {
-  wireDrop($('#dropP'), $('#fileP'), 'p');
-  wireDrop($('#dropD'), $('#fileD'), 'd');
+  wire($('#boxP'), $('#fileP'), 'p');
+  wire($('#boxD'), $('#fileD'), 'd');
   $('#run').addEventListener('click', run);
-  $('#print').addEventListener('click', () => { document.querySelectorAll('#out details').forEach(d => { d.open = true; }); window.print(); });
-  $('#again').addEventListener('click', () => { setFile('p', null); setFile('d', null); $('#fileP').value = ''; $('#fileD').value = ''; $('#out').hidden = true; RESULT = null; window.scrollTo({ top: 0, behavior: 'smooth' }); });
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { LANG = b.dataset.lang; localStorage.setItem('dbb-lang', LANG); applyLang(); }));
   applyLang();
 });
